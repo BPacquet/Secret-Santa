@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Secret Santa</title>
-<meta name="claude:search" content="Een Secret Santa-lootjestrekker. Je vult de namen in, trekt lootjes zodat niemand zichzelf trekt, en laat iedereen zijn persoon onthullen door de telefoon door te geven of met een geheime code per persoon. Feestelijke rode pagina met een cadeaudoos die openspringt. Ook bekend als lootjes trekken of Sinterklaas-lootjes.">
+<meta name="claude:search" content="Een Secret Santa-lootjestrekker. Je vult de namen in, trekt lootjes zodat niemand zichzelf trekt, en stuurt iedereen een eigen geheime code waarmee alleen die persoon ziet voor wie hij een cadeau koopt. Feestelijke rode pagina met een cadeaudoos die openspringt. Ook bekend als lootjes trekken of Sinterklaas-lootjes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -63,6 +63,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px 48px}
 .foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:16px}
 </style>
 <main>
+  <div id="admin" hidden>
   <section class="card" id="setup">
     <h2>Deelnemers</h2>
     <p class="sub">Niemand kan zichzelf trekken.</p>
@@ -77,15 +78,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px 48px}
 
   <section class="card" id="result" hidden>
     <h2>Lootjes getrokken!</h2>
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tabPass" aria-selected="true">Telefoon doorgeven</button>
-      <button role="tab" id="tabCodes" aria-selected="false">Geheime codes</button>
-    </div>
-    <div id="panePass">
-      <p class="sub">Tik op je eigen naam, bekijk wie je hebt en geef de telefoon door.</p>
-      <div class="grid" id="whoGrid"></div>
-    </div>
-    <div id="paneCodes" hidden>
+    <div id="paneCodes">
       <p class="sub">Stuur iedereen zijn eigen code. Die vullen ze onderaan deze pagina in. Jij ziet zo zelf niet wie wie heeft.</p>
       <div id="codeList"></div>
     </div>
@@ -94,6 +87,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px 48px}
       <button class="ghost" id="editBtn">Namen aanpassen</button>
     </div>
   </section>
+  </div>
 
   <section class="card">
     <h2>Code invullen</h2>
@@ -142,11 +136,10 @@ function renderSetup(){
 }
 function renderResult(){
   const on=!!S.pairs;$('setup').hidden=on;$('result').hidden=!on;if(!on)return;
-  $('tabPass').setAttribute('aria-selected',S.tab==='pass');$('tabCodes').setAttribute('aria-selected',S.tab==='codes');
-  $('panePass').hidden=S.tab!=='pass';$('paneCodes').hidden=S.tab!=='codes';
-  $('whoGrid').innerHTML=S.names.map((n,i)=>`<button class="who${S.done.includes(i)?' done':''}" data-who="${i}">${esc(n)}</button>`).join('');
   $('codeList').innerHTML=S.names.map((n,i)=>{const c=encode(n,S.names[S.pairs[i]]);const txt=`Hoi ${n}! 🎅 Jouw Secret Santa-code is: ${c} — vul hem in op de Secret Santa-pagina om te zien voor wie jij een cadeautje koopt.`;return `<div class="code"><div><b>${esc(n)}</b><span>${esc(c)}</span></div><button class="ghost" data-copy="${esc(txt)}">Kopieer</button><a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a></div>`}).join('');
 }
+function route(){$('admin').hidden=location.hash!=='#beheer'}
+addEventListener('hashchange',route);route();
 function render(){renderSetup();renderResult();save()}
 
 function show(html){$('box').innerHTML=html;$('ov').hidden=false;$('box').querySelector('button')?.focus()}
@@ -159,10 +152,6 @@ function reveal(giver,receiver,i){
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.rm!=null){S.names.splice(+t.dataset.rm,1);render()}
-  else if(t.dataset.who!=null){const i=+t.dataset.who;const n=S.names[i];
-    if(S.done.includes(i)){show(`<h2>${esc(n)}</h2><p class="sub">Jij hebt al gekeken. Nog eens bekijken?</p><div class="row"><button class="ghost" id="no">Annuleer</button><button class="btn" id="yes">Ja, ik ben ${esc(n)}</button></div>`)}
-    else show(`<h2>Ben jij ${esc(n)}?</h2><p class="sub">Zorg dat niemand meekijkt.</p><div class="row"><button class="ghost" id="no">Nee</button><button class="btn" id="yes">Ja, onthul</button></div>`);
-    $('no').onclick=hide;$('yes').onclick=()=>reveal(n,S.names[S.pairs[i]],i)}
   else if(t.dataset.copy!=null){navigator.clipboard?.writeText(t.dataset.copy).then(()=>{t.textContent='Gekopieerd ✓';setTimeout(()=>t.textContent='Kopieer',1500)}).catch(()=>{t.textContent='Lukt niet'})}
 });
 $('addForm').onsubmit=e=>{e.preventDefault();const v=$('newName').value.trim();$('setupMsg').textContent='';if(!v)return;
@@ -171,7 +160,6 @@ $('addForm').onsubmit=e=>{e.preventDefault();const v=$('newName').value.trim();$
 $('drawBtn').onclick=()=>{if(S.names.length<3){$('setupMsg').textContent='Je hebt minstens 3 deelnemers nodig.';return}S.pairs=derange(S.names.length);S.done=[];S.tab='pass';render()};
 $('redrawBtn').onclick=()=>show(`<h2>Opnieuw trekken?</h2><p class="sub">Iedereen krijgt een nieuwe persoon en oude codes werken niet meer.</p><div class="row"><button class="ghost" id="no">Annuleer</button><button class="btn" id="yes">Ja, opnieuw</button></div>`)||($('no').onclick=hide,$('yes').onclick=()=>{S.pairs=derange(S.names.length);S.done=[];hide();render()});
 $('editBtn').onclick=()=>{S.pairs=null;S.done=[];render()};
-$('tabPass').onclick=()=>{S.tab='pass';render()};$('tabCodes').onclick=()=>{S.tab='codes';render()};
 $('codeForm').onsubmit=e=>{e.preventDefault();$('codeMsg').textContent='';try{const [g,r]=decode($('codeIn').value);$('codeIn').value='';reveal(g,r,null)}catch(_){$('codeMsg').textContent='Deze code klopt niet. Controleer of je hem volledig hebt geplakt.'}};
 $('ov').onclick=e=>{if(e.target.id==='ov')hide()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)hide()});
